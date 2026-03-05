@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Robin AI — GOD Mode</title>
+
+  <!-- UI-only libs (Markdown + sanitize + code highlight) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+
+  <style>
+    :root{
+      --bg0:#040610;
+      --bg1:#060a16;
+
+      --panel: rgba(17,24,39,0.72);
+      --panel2: rgba(31,41,55,0.58);
+
+      --stroke: rgba(255,255,255,0.11);
+      --stroke2: rgba(255,255,255,0.07);
+
+      --txt: #e5e7eb;
+      --muted:#9ca3af;
+
+      --a:#60a5fa;      /* accent */
+      --b:#a78bfa;      /* secondary */
+      --g:#22c55e;
+      --r:#ef4444;
+
+      --radius: 18px;
+      --blur: 14px;
+
+      --glow: 0.65;     /* 0..1 */
+      --motion: 1;      /* 0..1 */
+
+      --msgSize: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Helvetica Neue", sans-serif;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--txt);
+      overflow:hidden;
+      background:
+        radial-gradient(1200px 700px at 20% 8%, rgba(96,165,250,0.14), transparent 60%),
+        radial-gradient(900px 540px at 85% 14%, rgba(167,139,250,0.12), transparent 62%),
+        radial-gradient(1100px 700px at 40% 86%, rgba(34,197,94,0.08), transparent 62%),
+        linear-gradient(180deg, var(--bg0), var(--bg1) 50%, var(--bg0));
+    }
+
+    /* Side neon rails */
+    .rails::before,.rails::after{
+      content:"";
+      position:fixed;
+      top:-20%; bottom:-20%;
+      width:12px;
+      border-radius:999px;
+      background: linear-gradient(180deg,
+        rgba(96,165,250,0),
+        rgba(96,165,250,0.85),
+        rgba(167,139,250,0.85),
+        rgba(34,197,94,0.70),
+        rgba(239,68,68,0.65),
+        rgba(96,165,250,0)
+      );
+      filter: blur(1px) drop-shadow(0 0 26px rgba(96,165,250,0.45));
+      opacity: calc(0.75 * var(--glow));
+      animation: rail calc(4.2s / max(0.25, var(--motion))) ease-in-out infinite;
+      pointer-events:none;
+      z-index:0;
+    }
+    .rails::before{ left:18px; }
+    .rails::after{ right:18px; animation-delay:-1.2s; }
+    @keyframes rail{
+      0%{ transform: translateY(-5%) }
+      50%{ transform: translateY(5%) }
+      100%{ transform: translateY(-5%) }
+    }
+
+    /* GOD background layers */
+    .bg{
+      position:fixed; inset:0;
+      z-index:0;
+      pointer-events:none;
+    }
+    canvas#plasma, canvas#particles{
+      position:absolute; inset:0;
+      width:100%; height:100%;
+    }
+    .scanlines{
+      position:absolute; inset:-20%;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,0.03) 0px,
+          rgba(255,255,255,0.03) 1px,
+          rgba(0,0,0,0.00) 3px,
+          rgba(0,0,0,0.00) 6px
+        );
+      opacity: calc(0.22 * var(--glow));
+      mix-blend-mode: overlay;
+      transform: translateZ(0);
+      animation: scan calc(10s / max(0.2, var(--motion))) linear infinite;
+    }
+    @keyframes scan{
+      0%{ transform: translateY(-3%); }
+      100%{ transform: translateY(3%); }
+    }
+    .grain{
+      position:absolute; inset:0;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E");
+      opacity: calc(0.10 + 0.12 * var(--glow));
+      mix-blend-mode: overlay;
+      animation: grain 1.2s steps(2) infinite;
+    }
+    @keyframes grain{
+      0%{ transform: translate(0,0); }
+      25%{ transform: translate(-1%, 1%); }
+      50%{ transform: translate(1%, -1%); }
+      75%{ transform: translate(-1%, -1%); }
+      100%{ transform: translate(0,0); }
+    }
+
+    /* Cursor neon glow */
+    .cursorGlow{
+      position:fixed;
+      width:560px; height:560px;
+      margin-left:-280px; margin-top:-280px;
+      border-radius:999px;
+      background: radial-gradient(circle at 30% 30%,
+        rgba(96,165,250,0.18),
+        rgba(167,139,250,0.10) 42%,
+        rgba(34,197,94,0.06) 62%,
+        transparent 70%
+      );
+      filter: blur(12px);
+      opacity: calc(0.60 * var(--glow));
+      z-index:1;
+      pointer-events:none;
+      transform: translate3d(-9999px,-9999px,0);
+      mix-blend-mode: screen;
+    }
+
+    /* Layout */
+    .app{
+      position:relative;
+      z-index:2;
+      height:100%;
+      padding:18px;
+      display:grid;
+      grid-template-columns: 340px 1fr;
+      gap:14px;
+    }
+
+    .card{
+      border:1px solid var(--stroke);
+      background: var(--panel);
+      border-radius: var(--radius);
+      backdrop-filter: blur(var(--blur));
+      box-shadow:
+        0 26px 90px rgba(0,0,0,0.55),
+        0 0 0 1px rgba(255,255,255,0.02) inset;
+      overflow:hidden;
+      transform: translateZ(0);
+    }
+
+    /* Sidebar */
+    .sidebar{ display:flex; flex-direction:column; min-width:280px; }
+    .sbTop{
+      padding:14px;
+      background: linear-gradient(180deg, rgba(31,41,55,0.86), rgba(31,41,55,0.52));
+      border-bottom:1px solid var(--stroke2);
+    }
+    .brand{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      font-weight:950; letter-spacing:.6px;
+    }
+    .statusPill{
+      display:flex; align-items:center; gap:8px;
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.30);
+      color: var(--muted);
+      user-select:none;
+    }
+    .sDot{
+      width:9px;height:9px;border-radius:50%;
+      background: var(--g);
+      box-shadow: 0 0 18px rgba(34,197,94,0.55);
+    }
+    .sDot.off{
+      background: var(--r);
+      box-shadow: 0 0 18px rgba(239,68,68,0.55);
+    }
+
+    .sbActions{
+      margin-top:12px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .btn{
+      border:1px solid var(--stroke2);
+      background: rgba(15,23,42,0.55);
+      color: var(--txt);
+      padding:11px 12px;
+      border-radius:14px;
+      cursor:pointer;
+      transition: .18s ease;
+      font-weight:900;
+      letter-spacing:.2px;
+      user-select:none;
+    }
+    .btn:hover{
+      transform: translateY(-1px);
+      border-color: rgba(96,165,250,0.34);
+      box-shadow: 0 0 0 4px rgba(96,165,250,0.10);
+    }
+    .btn.primary{
+      background: linear-gradient(135deg, rgba(37,99,235,0.95), rgba(167,139,250,0.55));
+      border-color: rgba(96,165,250,0.30);
+    }
+    .btn.warn:hover{
+      border-color: rgba(239,68,68,0.34);
+      box-shadow: 0 0 0 4px rgba(239,68,68,0.10);
+    }
+
+    .sbBody{
+      padding:12px;
+      overflow:auto;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .sectionTitle{
+      font-size:12px;
+      color: var(--muted);
+      letter-spacing:.14em;
+      text-transform:uppercase;
+      padding:8px 4px 2px;
+    }
+
+    .search{
+      display:flex; gap:10px; align-items:center;
+      padding:10px;
+      border-radius:14px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.26);
+    }
+    .search input{
+      width:100%;
+      border:none; outline:none;
+      background: transparent;
+      color: var(--txt);
+      font-size:13px;
+      font-weight:700;
+    }
+
+    .chatList{ display:flex; flex-direction:column; gap:8px; }
+    .chatItem{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.22);
+      cursor:pointer;
+      transition:.16s ease;
+    }
+    .chatItem:hover{
+      border-color: rgba(167,139,250,0.35);
+      box-shadow: 0 0 0 4px rgba(167,139,250,0.08);
+    }
+    .chatItem.active{
+      border-color: rgba(96,165,250,0.40);
+      background: rgba(96,165,250,0.08);
+    }
+    .chatItem .t{ font-weight:950; font-size:13px; }
+    .chatItem .s{
+      margin-top:4px;
+      color: var(--muted);
+      font-size:12px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+
+    .row{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      align-items:center;
+      gap:10px;
+      padding:10px;
+      border:1px solid var(--stroke2);
+      border-radius:14px;
+      background: rgba(15,23,42,0.35);
+    }
+    .row label{ font-size:13px; font-weight:850; }
+    .row input[type="range"]{ width:140px; accent-color: var(--a); }
+    .row input[type="number"]{
+      width:140px;
+      padding:8px 10px;
+      border-radius:12px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.50);
+      color: var(--txt);
+      outline:none;
+      font-weight:800;
+    }
+    .row select{
+      width:140px;
+      padding:8px 10px;
+      border-radius:12px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.50);
+      color: var(--txt);
+      outline:none;
+      font-weight:800;
+    }
+    .toggle{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px;
+      border:1px solid var(--stroke2);
+      border-radius:14px;
+      background: rgba(15,23,42,0.35);
+    }
+    .toggle label{ font-weight:850; }
+    .toggle input{ transform: scale(1.15); accent-color: var(--a); }
+
+    .sysBox{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      padding:10px;
+      border:1px solid var(--stroke2);
+      border-radius:14px;
+      background: rgba(15,23,42,0.35);
+    }
+    .sysBox textarea{
+      width:100%;
+      min-height:86px;
+      max-height:180px;
+      resize:vertical;
+      padding:10px;
+      border-radius:12px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.40);
+      color: var(--txt);
+      outline:none;
+      font-family: var(--sans);
+      font-size:13px;
+      line-height:1.35;
+    }
+
+    /* Main */
+    .main{ display:flex; flex-direction:column; min-width:0; }
+    .topbar{
+      padding:14px;
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      background: linear-gradient(180deg, rgba(31,41,55,0.82), rgba(31,41,55,0.44));
+      border-bottom:1px solid var(--stroke2);
+    }
+    .title{ min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .title .h{
+      font-weight:1000;
+      letter-spacing:.5px;
+      font-size:16px;
+      text-shadow: 0 0 26px rgba(96,165,250,0.22);
+    }
+    .title .sub{
+      font-size:12px;
+      color: var(--muted);
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      max-width: 92ch;
+    }
+    .topActions{ display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+
+    .chat{
+      flex:1;
+      min-height:0;
+      padding:16px;
+      overflow:auto;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      background:
+        radial-gradient(1000px 420px at 50% 0%, rgba(96,165,250,0.10), transparent 55%),
+        radial-gradient(900px 420px at 80% 100%, rgba(167,139,250,0.08), transparent 55%);
+    }
+
+    /* Message */
+    .msg{ display:flex; gap:10px; align-items:flex-start; max-width: 1000px; }
+    .avatar{
+      width:38px; height:38px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.30);
+      box-shadow: 0 14px 30px rgba(0,0,0,0.26);
+      flex:0 0 auto;
+      font-weight:1000;
+      user-select:none;
+    }
+    .avatar.ai{
+      background: linear-gradient(135deg, rgba(96,165,250,0.25), rgba(167,139,250,0.18));
+      border-color: rgba(96,165,250,0.25);
+      box-shadow:
+        0 14px 30px rgba(0,0,0,0.26),
+        0 0 28px rgba(96,165,250, calc(0.18 * var(--glow)));
+    }
+    .avatar.user{
+      background: linear-gradient(135deg, rgba(34,197,94,0.20), rgba(96,165,250,0.10));
+      border-color: rgba(34,197,94,0.22);
+    }
+
+    .bubble{
+      border-radius: 18px;
+      padding:12px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.26);
+      box-shadow:
+        0 18px 46px rgba(0,0,0,0.24),
+        0 0 0 1px rgba(255,255,255,0.02) inset;
+      max-width: min(820px, 92vw);
+      min-width: 160px;
+    }
+    .bubble.user{
+      background: linear-gradient(135deg, rgba(37,99,235,0.28), rgba(2,6,23,0.24));
+      border-color: rgba(96,165,250,0.25);
+    }
+    .bubble.ai{
+      background: linear-gradient(135deg, rgba(31,41,55,0.60), rgba(2,6,23,0.22));
+      border-color: rgba(255,255,255,0.10);
+    }
+
+    .meta{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin-bottom:8px;
+      color: var(--muted);
+      font-size:12px;
+    }
+    .meta .who{ font-weight:950; color: rgba(229,231,235,0.86); }
+    .metaRight{ display:flex; align-items:center; gap:10px; }
+
+    .msgActions{ display:flex; gap:8px; opacity:0; transition:.15s ease; }
+    .msg:hover .msgActions{ opacity:1; }
+
+    .icon{
+      border:1px solid var(--stroke2);
+      background: rgba(15,23,42,0.35);
+      color: var(--txt);
+      padding:6px 9px;
+      border-radius:10px;
+      cursor:pointer;
+      font-size:12px;
+      font-weight:950;
+      transition:.15s ease;
+      user-select:none;
+    }
+    .icon:hover{ border-color: rgba(96,165,250,0.34); box-shadow: 0 0 0 3px rgba(96,165,250,0.10); }
+
+    .content{
+      font-size: var(--msgSize);
+      line-height:1.48;
+      color: rgba(229,231,235,0.92);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Markdown look */
+    .content.md{ white-space: normal; }
+    .content.md pre{
+      margin:10px 0 0;
+      padding:12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(2,6,23,0.55);
+      overflow:auto;
+    }
+    .content.md code{ font-family: var(--mono); font-size:13px; }
+    .content.md a{ color: var(--a); }
+    .content.md blockquote{
+      margin:10px 0 0;
+      padding:10px 12px;
+      border-left: 4px solid rgba(96,165,250,0.55);
+      background: rgba(96,165,250,0.06);
+      border-radius: 12px;
+    }
+
+    /* Composer */
+    .composer{
+      padding:12px;
+      border-top:1px solid var(--stroke2);
+      background: linear-gradient(180deg, rgba(31,41,55,0.34), rgba(31,41,55,0.62));
+    }
+    .composeBox{
+      display:flex; gap:10px; align-items:flex-end;
+      padding:10px;
+      border-radius:18px;
+      border:1px solid var(--stroke2);
+      background: rgba(2,6,23,0.28);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.02) inset;
+    }
+    #userInput{
+      flex:1;
+      resize:none;
+      min-height:46px;
+      max-height:180px;
+      padding:10px 10px;
+      border:none; outline:none;
+      border-radius:14px;
+      background: rgba(2,6,23,0.22);
+      color: var(--txt);
+      font-size:14px;
+      line-height:1.35;
+      font-weight:700;
+    }
+    .send{
+      border:none;
+      cursor:pointer;
+      border-radius:16px;
+      padding:12px 14px;
+      font-weight:1000;
+      color: var(--txt);
+      background: linear-gradient(135deg, rgba(37,99,235,0.95), rgba(167,139,250,0.55));
+      border:1px solid rgba(96,165,250,0.30);
+      transition:.18s ease;
+      min-width: 108px;
+      user-select:none;
+    }
+    .send:hover{
+      transform: translateY(-1px);
+      box-shadow: 0 0 0 4px rgba(96,165,250,0.12), 0 26px 60px rgba(0,0,0,0.26);
+    }
+    .send:disabled{ opacity:.55; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    .hint{
+      margin-top:8px;
+      display:flex;
+      justify-content:space-between;
+      color: var(--muted);
+      font-size:12px;
+      padding:0 4px;
+      gap:12px;
+    }
+
+    /* Typing */
+    .typing{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 12px;
+      border:1px solid var(--stroke2);
+      border-radius:14px;
+      background: rgba(2,6,23,0.28);
+      color: var(--muted);
+      font-weight:950;
+    }
+    .bouncer{ display:flex; gap:6px; align-items:center; }
+    .bouncer i{
+      width:7px;height:7px;border-radius:999px;
+      background: rgba(229,231,235,0.85);
+      animation: bounce calc(1s / max(0.25, var(--motion))) infinite;
+      opacity:.9;
+    }
+    .bouncer i:nth-child(2){ animation-delay:.18s; }
+    .bouncer i:nth-child(3){ animation-delay:.36s; }
+    @keyframes bounce{
+      0%,80%,100%{ transform: scale(0.45); opacity: .55; }
+      40%{ transform: scale(1); opacity: 1; }
+    }
+
+    /* Command palette */
+    .modal{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,0.45);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index:50;
+      padding:18px;
+    }
+    .modal.open{ display:flex; }
+    .palette{
+      width:min(760px, 96vw);
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,0.14);
+      background: rgba(17,24,39,0.82);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 30px 120px rgba(0,0,0,0.65);
+      overflow:hidden;
+    }
+    .palTop{
+      padding:12px;
+      border-bottom:1px solid rgba(255,255,255,0.10);
+      background: linear-gradient(180deg, rgba(31,41,55,0.85), rgba(31,41,55,0.55));
+    }
+    .palTop input{
+      width:100%;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(2,6,23,0.35);
+      color: var(--txt);
+      outline:none;
+      font-weight:900;
+    }
+    .palList{ max-height: 360px; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .palItem{
+      padding:12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.08);
+      background: rgba(2,6,23,0.26);
+      cursor:pointer;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      transition:.14s ease;
+      user-select:none;
+    }
+    .palItem:hover{ border-color: rgba(96,165,250,0.35); box-shadow: 0 0 0 3px rgba(96,165,250,0.10); }
+    .k{ color: var(--muted); font-weight:950; font-size:12px; }
+
+    @media (max-width: 980px){
+      .app{ grid-template-columns: 1fr; }
+      .sidebar{ display:none; }
+    }
+  </style>
+
+  <script defer>
+    /**********************************************************
+     * CONFIG (LM Studio OpenAI-compatible server)
+     * In LM Studio: Local Server -> Start + Enable CORS/Browser
+     **********************************************************/
+    const API_URL = "http://127.0.0.1:1234/v1/chat/completions";
+    let MODEL = "llama-3.2-3b-instruct"; // must match /v1/models in LM Studio
+
+    /**********************
+     *  BACKGROUND FX (UI only)
+     **********************/
+    let plasma, pctx, particles, nctx;
+    let W=0,H=0,DPR=1;
+
+    function cssNum(name, fallback){
+      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+      return Number.isFinite(v) ? v : fallback;
+    }
+    function cssStr(name, fallback){
+      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    }
+    function hex2rgb(hex){
+      const h = hex.replace("#","");
+      const n = parseInt(h.length===3 ? h.split("").map(ch=>ch+ch).join("") : h, 16);
+      return [(n>>16)&255,(n>>8)&255,n&255];
+    }
+
+    function resizeFX(){
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = Math.floor(innerWidth * DPR);
+      H = Math.floor(innerHeight * DPR);
+      for(const c of [plasma, particles]){
+        c.width = W; c.height = H;
+        c.style.width = innerWidth+"px";
+        c.style.height = innerHeight+"px";
+      }
+    }
+
+    function plasmaLoop(t){
+      const motion = cssNum("--motion", 1);
+      const glow = cssNum("--glow", 0.65);
+      const A = cssStr("--a", "#60a5fa");
+      const B = cssStr("--b", "#a78bfa");
+
+      pctx.clearRect(0,0,W,H);
+
+      const tt = (t/1000) * (0.55 + 0.95*motion);
+      const cA = hex2rgb(A), cB = hex2rgb(B), cC = [34,197,94], cD = [239,68,68];
+
+      function blob(x,y,r,c1,alpha){
+        const g = pctx.createRadialGradient(x,y, 0, x,y, r);
+        g.addColorStop(0, `rgba(${c1[0]},${c1[1]},${c1[2]},${alpha})`);
+        g.addColorStop(0.55, `rgba(${c1[0]},${c1[1]},${c1[2]},${alpha*0.22})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        pctx.fillStyle = g;
+        pctx.beginPath();
+        pctx.arc(x,y,r,0,Math.PI*2);
+        pctx.fill();
+      }
+
+      pctx.globalCompositeOperation = "screen";
+      const baseR = Math.max(W,H) * (0.28 + 0.12*glow);
+
+      blob(W*(0.22+0.06*Math.sin(tt*0.9)), H*(0.20+0.06*Math.cos(tt*1.1)), baseR, cA, 0.22+0.22*glow);
+      blob(W*(0.78+0.05*Math.cos(tt*0.8)), H*(0.22+0.06*Math.sin(tt*1.0)), baseR*0.92, cB, 0.18+0.22*glow);
+      blob(W*(0.40+0.06*Math.sin(tt*0.7)), H*(0.82+0.06*Math.cos(tt*0.9)), baseR*1.05, cC, 0.12+0.18*glow);
+      blob(W*(0.86+0.05*Math.sin(tt*1.2)), H*(0.82+0.05*Math.cos(tt*0.8)), baseR*0.80, cD, 0.08+0.14*glow);
+
+      // vignette
+      pctx.globalCompositeOperation = "source-over";
+      const vg = pctx.createRadialGradient(W*0.5,H*0.45, 0, W*0.5,H*0.5, Math.max(W,H)*0.75);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(0,0,0,0.55)");
+      pctx.fillStyle = vg;
+      pctx.fillRect(0,0,W,H);
+
+      requestAnimationFrame(plasmaLoop);
+    }
+
+    const pts=[];
+    const colorSets = [
+      [96,165,250],
+      [167,139,250],
+      [34,197,94],
+      [239,68,68]
+    ];
+    function initParticles(){
+      pts.length=0;
+      const count = Math.min(170, Math.floor((innerWidth*innerHeight)/11000));
+      for(let i=0;i<count;i++){
+        const c = colorSets[i % colorSets.length];
+        pts.push({
+          x: Math.random()*W,
+          y: Math.random()*H,
+          vx: (Math.random()*2-1)*0.22*DPR,
+          vy: (Math.random()*2-1)*0.22*DPR,
+          r: (Math.random()*1.7+0.8)*DPR,
+          c
+        });
+      }
+    }
+
+    function particlesLoop(){
+      const motion = cssNum("--motion", 1);
+      const glow = cssNum("--glow", 0.65);
+
+      nctx.clearRect(0,0,W,H);
+      nctx.globalCompositeOperation = "lighter";
+
+      const maxD = (165*DPR);
+      const maxD2 = maxD*maxD;
+
+      for(const p of pts){
+        p.x += p.vx * (0.35 + 1.05*motion);
+        p.y += p.vy * (0.35 + 1.05*motion);
+
+        if(p.x < -60) p.x = W+60;
+        if(p.x > W+60) p.x = -60;
+        if(p.y < -60) p.y = H+60;
+        if(p.y > H+60) p.y = -60;
+
+        nctx.beginPath();
+        nctx.fillStyle = `rgba(${p.c[0]},${p.c[1]},${p.c[2]},${0.16 + 0.22*glow})`;
+        nctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        nctx.fill();
+      }
+
+      nctx.globalCompositeOperation = "screen";
+      for(let i=0;i<pts.length;i++){
+        for(let j=i+1;j<pts.length;j++){
+          const a=pts[i], b=pts[j];
+          const dx=a.x-b.x, dy=a.y-b.y;
+          const d2=dx*dx+dy*dy;
+          if(d2 < maxD2){
+            const t = 1 - d2/maxD2;
+            nctx.strokeStyle = `rgba(96,165,250,${(0.03 + 0.09*glow)*t})`;
+            nctx.lineWidth = (1.0*DPR);
+            nctx.beginPath();
+            nctx.moveTo(a.x,a.y);
+            nctx.lineTo(b.x,b.y);
+            nctx.stroke();
+          }
+        }
+      }
+
+      requestAnimationFrame(particlesLoop);
+    }
+
+    /**********************
+     *  APP (LM Studio chat/completions)
+     **********************/
+    const STORE_KEY = "robin_ai_god_mode_lmstudio_v1";
+    const uuid = () => (crypto?.randomUUID ? crypto.randomUUID() : ("id_"+Math.random().toString(16).slice(2)+Date.now()));
+    const nowTime = () => new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+
+    let state = {
+      chats: [],
+      activeId: null,
+      busy: false,
+      lastUserText: null
+    };
+
+    // UI refs
+    let chatEl, inputEl, sendBtn, stopBtn, chatTitleEl, chatListEl, searchEl;
+    let statusDot, statusText, charCount;
+    let mdToggle, twToggle;
+    let themeSel, accentSel, glowR, blurR, motionR;
+    let tempR, maxTokN, histN;
+    let sysPromptEl;
+
+    // Abort controller for Stop
+    let currentAbort = null;
+
+    function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORE_KEY);
+        if(raw){
+          const parsed = JSON.parse(raw);
+          if(parsed?.chats?.length) state = parsed;
+        }
+      }catch(e){}
+      if(!state.chats.length){
+        const id = uuid();
+        state.chats.push({ id, title:"New chat", messages:[] });
+        state.activeId = id;
+      }
+      if(!state.activeId) state.activeId = state.chats[0].id;
+    }
+    function activeChat(){ return state.chats.find(c=>c.id===state.activeId); }
+
+    function setStatus(ok){
+      if(ok){
+        statusDot.classList.remove("off");
+        statusText.textContent = "Ready";
+      }else{
+        statusDot.classList.add("off");
+        statusText.textContent = "Offline";
+      }
+    }
+
+    function setVar(k,v){ document.documentElement.style.setProperty(k,v); }
+
+    function applyTheme(name){
+      if(name==="god"){
+        setVar("--bg0","#040610"); setVar("--bg1","#060a16");
+        setVar("--panel","rgba(17,24,39,0.72)");
+        setVar("--panel2","rgba(31,41,55,0.58)");
+        setVar("--b","#a78bfa");
+      }else if(name==="neon"){
+        setVar("--bg0","#02010a"); setVar("--bg1","#070019");
+        setVar("--panel","rgba(10,14,28,0.70)");
+        setVar("--panel2","rgba(22,26,48,0.55)");
+        setVar("--b","#22d3ee");
+      }else if(name==="obsidian"){
+        setVar("--bg0","#02040b"); setVar("--bg1","#020617");
+        setVar("--panel","rgba(2,6,23,0.70)");
+        setVar("--panel2","rgba(15,23,42,0.55)");
+        setVar("--b","#94a3b8");
+      }else if(name==="ice"){
+        setVar("--bg0","#030712"); setVar("--bg1","#071120");
+        setVar("--panel","rgba(15,23,42,0.68)");
+        setVar("--panel2","rgba(30,41,59,0.52)");
+        setVar("--b","#38bdf8");
+      }
+    }
+
+    function setTitleFromFirstUser(chat){
+      if(chat.title && chat.title !== "New chat") return;
+      const firstUser = chat.messages.find(m=>m.role==="user")?.text;
+      if(firstUser){
+        chat.title = firstUser.slice(0, 38) + (firstUser.length>38 ? "…" : "");
+      }
+    }
+
+    function renderChatList(){
+      const q = (searchEl.value || "").trim().toLowerCase();
+      chatListEl.innerHTML = "";
+      for(const c of state.chats){
+        const last = c.messages.slice(-1)[0]?.text || "No messages yet";
+        const hay = (c.title + " " + last).toLowerCase();
+        if(q && !hay.includes(q)) continue;
+
+        const div = document.createElement("div");
+        div.className = "chatItem" + (c.id===state.activeId ? " active" : "");
+        div.onclick = ()=>{ state.activeId=c.id; save(); renderAll(); };
+
+        const t = document.createElement("div");
+        t.className = "t";
+        t.textContent = c.title || "Chat";
+
+        const s = document.createElement("div");
+        s.className = "s";
+        s.textContent = last;
+
+        div.appendChild(t);
+        div.appendChild(s);
+        chatListEl.appendChild(div);
+      }
+    }
+
+    function renderContent(el, text, asMarkdown){
+      if(asMarkdown && window.marked && window.DOMPurify){
+        const html = window.marked.parse(text, { breaks:true, gfm:true });
+        el.classList.add("md");
+        el.innerHTML = window.DOMPurify.sanitize(html);
+        if(window.hljs){
+          el.querySelectorAll("pre code").forEach(block => window.hljs.highlightElement(block));
+        }
+      }else{
+        el.classList.remove("md");
+        el.textContent = text;
+      }
+    }
+
+    function addMsgDOM(msg){
+      const wrap = document.createElement("div");
+      wrap.className = "msg";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar " + (msg.role==="user" ? "user" : "ai");
+      avatar.textContent = (msg.role==="user" ? "U" : "AI");
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble " + (msg.role==="user" ? "user" : "ai");
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+
+      const who = document.createElement("div");
+      who.className = "who";
+      who.textContent = (msg.role==="user" ? "You" : "Robin AI");
+
+      const metaRight = document.createElement("div");
+      metaRight.className = "metaRight";
+
+      const actions = document.createElement("div");
+      actions.className = "msgActions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "icon";
+      copyBtn.textContent = "Copy";
+      copyBtn.onclick = async ()=>{
+        try{ await navigator.clipboard.writeText(msg.text); copyBtn.textContent="Copied"; }
+        catch(e){ copyBtn.textContent="Failed"; }
+        setTimeout(()=>copyBtn.textContent="Copy", 800);
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "icon";
+      delBtn.textContent = "Delete";
+      delBtn.onclick = ()=>{
+        const c = activeChat();
+        const idx = c.messages.indexOf(msg);
+        if(idx>=0){
+          c.messages.splice(idx,1);
+          save(); renderAll();
+        }
+      };
+
+      actions.appendChild(copyBtn);
+
+      if(msg.role==="user"){
+        const editBtn = document.createElement("button");
+        editBtn.className = "icon";
+        editBtn.textContent = "Edit";
+        editBtn.onclick = ()=>{
+          inputEl.value = msg.text;
+          inputEl.dispatchEvent(new Event("input"));
+          inputEl.focus();
+        };
+        actions.appendChild(editBtn);
+      }else{
+        const retryBtn = document.createElement("button");
+        retryBtn.className = "icon";
+        retryBtn.textContent = "Retry";
+        retryBtn.onclick = ()=> regenerate();
+        actions.appendChild(retryBtn);
+      }
+
+      actions.appendChild(delBtn);
+
+      const time = document.createElement("div");
+      time.textContent = msg.time || nowTime();
+
+      metaRight.appendChild(actions);
+      metaRight.appendChild(time);
+
+      meta.appendChild(who);
+      meta.appendChild(metaRight);
+
+      const content = document.createElement("div");
+      content.className = "content";
+
+      const allowMd = (msg.role==="ai") && mdToggle.checked;
+      renderContent(content, msg.text, allowMd);
+
+      bubble.appendChild(meta);
+      bubble.appendChild(content);
+
+      wrap.appendChild(avatar);
+      wrap.appendChild(bubble);
+
+      chatEl.appendChild(wrap);
+      return { wrap, content };
+    }
+
+    function scrollBottom(){ chatEl.scrollTop = chatEl.scrollHeight; }
+
+    function renderAll(){
+      const c = activeChat();
+      setTitleFromFirstUser(c);
+      chatTitleEl.textContent = c.title || "Chat";
+      renderChatList();
+
+      chatEl.innerHTML = "";
+      for(const m of c.messages){
+        addMsgDOM(m);
+      }
+      scrollBottom();
+    }
+
+    function newChat(){
+      const id = uuid();
+      state.chats.unshift({ id, title:"New chat", messages:[] });
+      state.activeId = id;
+      save(); renderAll();
+      inputEl.focus();
+    }
+
+    function clearCurrent(){
+      const c = activeChat();
+      c.messages = [];
+      c.title = "New chat";
+      save(); renderAll();
+    }
+
+    function exportChat(){
+      const c = activeChat();
+      const blob = new Blob([JSON.stringify(c, null, 2)], {type:"application/json;charset=utf-8"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (c.title || "robin-ai-chat").replace(/[^\w\-]+/g,"_") + ".json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function typingDOM(){
+      const wrap = document.createElement("div");
+      wrap.className = "msg";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar ai";
+      avatar.textContent = "AI";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble ai";
+
+      const t = document.createElement("div");
+      t.className = "typing";
+      t.innerHTML = `<span>Thinking</span><span class="bouncer"><i></i><i></i><i></i></span>`;
+
+      bubble.appendChild(t);
+      wrap.appendChild(avatar);
+      wrap.appendChild(bubble);
+      chatEl.appendChild(wrap);
+      scrollBottom();
+      return wrap;
+    }
+
+    async function typewriterFill(contentEl, fullText){
+      if(!twToggle.checked){
+        // direct render (with or without markdown)
+        if(mdToggle.checked) renderContent(contentEl, fullText, true);
+        else contentEl.textContent = fullText;
+        return;
+      }
+
+      // Type plain first for performance; then render markdown at end if enabled
+      contentEl.classList.remove("md");
+      contentEl.textContent = "";
+
+      const chunk = 8;
+      for(let i=0;i<fullText.length;i+=chunk){
+        contentEl.textContent += fullText.slice(i,i+chunk);
+        await new Promise(r=>setTimeout(r, 9));
+        scrollBottom();
+      }
+
+      if(mdToggle.checked){
+        renderContent(contentEl, fullText, true);
+        scrollBottom();
+      }
+    }
+
+    function buildLMStudioMessages(userText){
+      const c = activeChat();
+
+      const systemPrompt = (sysPromptEl.value || "").trim();
+      const historyLimit = parseInt(histN.value || "10", 10); // number of last messages (user+ai)
+      const recent = c.messages.slice(-Math.max(0, historyLimit));
+
+      const msgs = [];
+      if(systemPrompt) msgs.push({ role:"system", content: systemPrompt });
+
+      // Convert stored messages -> OpenAI format
+      for(const m of recent){
+        if(m.role === "user") msgs.push({ role:"user", content: m.text });
+        else if(m.role === "ai") msgs.push({ role:"assistant", content: m.text });
+      }
+
+      // Ensure the current user message is included (it is already in c.messages, but safe)
+      if(!msgs.length || msgs[msgs.length-1].role !== "user") {
+        msgs.push({ role:"user", content: userText });
+      }
+
+      return msgs;
+    }
+
+    async function send(textOverride){
+      if(state.busy) return;
+
+      const text = (typeof textOverride==="string" ? textOverride : inputEl.value).trim();
+      if(!text) return;
+
+      const c = activeChat();
+      state.lastUserText = text;
+
+      c.messages.push({ role:"user", text, time: nowTime() });
+      inputEl.value = "";
+      inputEl.dispatchEvent(new Event("input"));
+      save();
+      renderAll();
+
+      state.busy = true;
+      sendBtn.disabled = true;
+      stopBtn.disabled = false;
+
+      const typing = typingDOM();
+
+      currentAbort = new AbortController();
+
+      try{
+        const temperature = parseFloat(tempR.value || "0.7");
+        const max_tokens = parseInt(maxTokN.value || "512", 10);
+
+        const messages = buildLMStudioMessages(text);
+
+        const response = await fetch(API_URL, {
+          method:"POST",
+          headers:{ "Content-Type":"application/json" },
+          signal: currentAbort.signal,
+          body: JSON.stringify({
+            model: MODEL,
+            messages,
+            temperature,
+            max_tokens,
+            stream: false
+          })
+        });
+
+        // If LM Studio returns non-2xx, show a readable error
+        if(!response.ok){
+          let errText = `HTTP ${response.status}`;
+          try{
+            const errJson = await response.json();
+            errText = errJson?.error?.message || errJson?.message || errText;
+          }catch(e){}
+          throw new Error(errText);
+        }
+
+        const data = await response.json();
+        typing.remove();
+
+        const reply = data?.choices?.[0]?.message?.content ?? "No response";
+
+        const aiMsg = { role:"ai", text: reply, time: nowTime() };
+        c.messages.push(aiMsg);
+        setTitleFromFirstUser(c);
+        save();
+
+        // Render all, then animate last AI message text
+        chatEl.innerHTML = "";
+        let lastNode = null;
+        for(const m of c.messages){
+          lastNode = addMsgDOM(m);
+        }
+        scrollBottom();
+        await typewriterFill(lastNode.content, reply);
+
+        setStatus(true);
+      }catch(err){
+        typing.remove();
+
+        const msg = (err?.name === "AbortError")
+          ? "Stopped."
+          : ("Connection failed: " + (err?.message || "Unknown error"));
+
+        c.messages.push({ role:"ai", text: msg, time: nowTime() });
+        save(); renderAll();
+
+        setStatus(false);
+      }finally{
+        state.busy = false;
+        sendBtn.disabled = false;
+        stopBtn.disabled = true;
+        currentAbort = null;
+        inputEl.focus();
+      }
+    }
+
+    function stop(){
+      if(currentAbort){
+        currentAbort.abort();
+      }
+    }
+
+    function regenerate(){
+      if(state.busy) return;
+
+      const c = activeChat();
+      // remove last assistant message if present
+      if(c.messages.length && c.messages[c.messages.length-1].role === "ai"){
+        c.messages.pop();
+      }
+      save(); renderAll();
+      if(state.lastUserText) send(state.lastUserText);
+    }
+
+    /**********************
+     * Command Palette
+     **********************/
+    let modal, palInput, palList;
+
+    const commands = [
+      { name:"New chat", key:"N", run:()=>newChat() },
+      { name:"Clear current chat", key:"C", run:()=>clearCurrent() },
+      { name:"Export current chat (JSON)", key:"E", run:()=>exportChat() },
+      { name:"Regenerate last answer", key:"R", run:()=>regenerate() },
+      { name:"Scroll to bottom", key:"B", run:()=>scrollBottom() },
+      { name:"Stop (abort request)", key:"S", run:()=>stop() },
+      { name:"Toggle Markdown", key:"M", run:()=>{ mdToggle.checked=!mdToggle.checked; renderAll(); } },
+      { name:"Toggle Typewriter", key:"T", run:()=>{ twToggle.checked=!twToggle.checked; } },
+      { name:"Theme: God", key:"1", run:()=>{ themeSel.value="god"; applyTheme("god"); } },
+      { name:"Theme: Neon", key:"2", run:()=>{ themeSel.value="neon"; applyTheme("neon"); } },
+      { name:"Theme: Obsidian", key:"3", run:()=>{ themeSel.value="obsidian"; applyTheme("obsidian"); } },
+      { name:"Theme: Ice", key:"4", run:()=>{ themeSel.value="ice"; applyTheme("ice"); } },
+    ];
+
+    function renderPalette(){
+      const q = (palInput.value||"").trim().toLowerCase();
+      palList.innerHTML = "";
+      for(const cmd of commands){
+        if(q && !cmd.name.toLowerCase().includes(q)) continue;
+        const div = document.createElement("div");
+        div.className = "palItem";
+        div.onclick = ()=>{ closePalette(); cmd.run(); };
+
+        const left = document.createElement("div");
+        left.textContent = cmd.name;
+
+        const right = document.createElement("div");
+        right.className = "k";
+        right.textContent = cmd.key ? `Key: ${cmd.key}` : "";
+
+        div.appendChild(left);
+        div.appendChild(right);
+        palList.appendChild(div);
+      }
+    }
+
+    function openPalette(){
+      modal.classList.add("open");
+      palInput.value = "";
+      renderPalette();
+      setTimeout(()=>palInput.focus(), 0);
+    }
+    function closePalette(){
+      modal.classList.remove("open");
+      inputEl.focus();
+    }
+    function modalBgClose(e){
+      if(e.target === modal) closePalette();
+    }
+
+    /**********************
+     * Init
+     **********************/
+    function init(){
+      plasma = document.getElementById("plasma");
+      pctx = plasma.getContext("2d", { alpha:true });
+      particles = document.getElementById("particles");
+      nctx = particles.getContext("2d", { alpha:true });
+
+      chatEl = document.getElementById("chat");
+      inputEl = document.getElementById("userInput");
+      sendBtn = document.getElementById("sendBtn");
+      stopBtn = document.getElementById("stopBtn");
+      chatTitleEl = document.getElementById("chatTitle");
+      chatListEl = document.getElementById("chatList");
+      searchEl = document.getElementById("search");
+      statusDot = document.getElementById("statusDot");
+      statusText = document.getElementById("statusText");
+      charCount = document.getElementById("charCount");
+
+      mdToggle = document.getElementById("md");
+      twToggle = document.getElementById("typewriter");
+
+      themeSel = document.getElementById("theme");
+      accentSel = document.getElementById("accent");
+      glowR = document.getElementById("glow");
+      blurR = document.getElementById("blur");
+      motionR = document.getElementById("motion");
+
+      tempR = document.getElementById("temp");
+      maxTokN = document.getElementById("maxTokens");
+      histN = document.getElementById("historyN");
+      sysPromptEl = document.getElementById("sysPrompt");
+
+      modal = document.getElementById("modal");
+      palInput = document.getElementById("palInput");
+      palList = document.getElementById("palList");
+
+      // FX
+      resizeFX();
+      initParticles();
+      addEventListener("resize", ()=>{ resizeFX(); initParticles(); });
+      requestAnimationFrame(plasmaLoop);
+      requestAnimationFrame(particlesLoop);
+
+      // Cursor glow
+      const cg = document.getElementById("cursorGlow");
+      addEventListener("mousemove", (e)=>{
+        cg.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
+      });
+
+      // Textarea autosize + counter
+      inputEl.addEventListener("input", ()=>{
+        charCount.textContent = String(inputEl.value.length);
+        inputEl.style.height = "0px";
+        inputEl.style.height = Math.min(180, Math.max(46, inputEl.scrollHeight)) + "px";
+      });
+
+      // Enter send / Shift+Enter newline
+      inputEl.addEventListener("keydown", (e)=>{
+        if(e.key==="Enter" && !e.shiftKey){
+          e.preventDefault();
+          send();
+        }
+      });
+
+      // Sidebar controls
+      searchEl.addEventListener("input", renderChatList);
+      mdToggle.addEventListener("change", renderAll);
+
+      themeSel.addEventListener("change", e=>applyTheme(e.target.value));
+      accentSel.addEventListener("change", e=>setVar("--a", e.target.value));
+      glowR.addEventListener("input", e=>setVar("--glow", e.target.value));
+      blurR.addEventListener("input", e=>setVar("--blur", e.target.value+"px"));
+      motionR.addEventListener("input", e=>setVar("--motion", e.target.value));
+
+      // Palette
+      palInput.addEventListener("input", renderPalette);
+      addEventListener("keydown", (e)=>{
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k"){
+          e.preventDefault();
+          openPalette();
+        }
+        if(e.key==="Escape" && modal.classList.contains("open")) closePalette();
+      });
+
+      // Expose functions to HTML onclick
+      window.newChat = newChat;
+      window.openPalette = openPalette;
+      window.exportChat = exportChat;
+      window.clearCurrent = clearCurrent;
+      window.regenerate = regenerate;
+      window.scrollBottom = scrollBottom;
+      window.send = send;
+      window.stop = stop;
+      window.modalBgClose = modalBgClose;
+
+      // Load state + apply defaults
+      load();
+      applyTheme(themeSel.value);
+      setVar("--a", accentSel.value);
+      setVar("--glow", glowR.value);
+      setVar("--blur", blurR.value+"px");
+      setVar("--motion", motionR.value);
+
+      renderAll();
+      setStatus(true);
+
+      stopBtn.disabled = true;
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</head>
+
+<body>
+  <div class="rails"></div>
+
+  <div class="bg">
+    <canvas id="plasma"></canvas>
+    <canvas id="particles"></canvas>
+    <div class="scanlines"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div id="cursorGlow" class="cursorGlow"></div>
+
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar card">
+      <div class="sbTop">
+        <div class="brand">
+          <div>Robin AI</div>
+          <div class="statusPill" title="Status from last request">
+            <span id="statusDot" class="sDot"></span>
+            <span id="statusText">Ready</span>
+          </div>
+        </div>
+
+        <div class="sbActions">
+          <button class="btn primary" onclick="newChat()">New chat</button>
+          <button class="btn" onclick="openPalette()">Commands</button>
+        </div>
+      </div>
+
+      <div class="sbBody">
+        <div class="sectionTitle">Search</div>
+        <div class="search">
+          <input id="search" placeholder="Search chats..." />
+        </div>
+
+        <div class="sectionTitle">Chats</div>
+        <div id="chatList" class="chatList"></div>
+
+        <div class="sectionTitle">God controls</div>
+        <div class="row">
+          <label>Theme</label>
+          <select id="theme">
+            <option value="god" selected>God</option>
+            <option value="neon">Neon</option>
+            <option value="obsidian">Obsidian</option>
+            <option value="ice">Ice</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <label>Accent</label>
+          <select id="accent">
+            <option value="#60a5fa" selected>Blue</option>
+            <option value="#a78bfa">Purple</option>
+            <option value="#22c55e">Green</option>
+            <option value="#f97316">Orange</option>
+            <option value="#ef4444">Red</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <label>Glow</label>
+          <input id="glow" type="range" min="0" max="1" step="0.05" value="0.65">
+        </div>
+
+        <div class="row">
+          <label>Blur</label>
+          <input id="blur" type="range" min="0" max="22" step="1" value="14">
+        </div>
+
+        <div class="row">
+          <label>Motion</label>
+          <input id="motion" type="range" min="0" max="1" step="0.05" value="1">
+        </div>
+
+        <div class="sectionTitle">AI controls (LM Studio)</div>
+        <div class="row">
+          <label>Temperature</label>
+          <input id="temp" type="range" min="0" max="1.5" step="0.05" value="0.7">
+        </div>
+        <div class="row">
+          <label>Max tokens</label>
+          <input id="maxTokens" type="number" min="64" max="8192" step="64" value="512">
+        </div>
+        <div class="row">
+          <label>History (msgs)</label>
+          <input id="historyN" type="number" min="0" max="100" step="1" value="14">
+        </div>
+
+        <div class="sysBox">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
+            <div style="font-weight:950;">System prompt</div>
+            <div style="color:var(--muted);font-size:12px;font-weight:900;">optional</div>
+          </div>
+          <textarea id="sysPrompt" placeholder="You are Robin AI. Be helpful, concise, and accurate."></textarea>
+        </div>
+
+        <div class="sectionTitle">Rendering</div>
+        <div class="toggle">
+          <label for="md">Markdown</label>
+          <input id="md" type="checkbox" checked>
+        </div>
+        <div class="toggle">
+          <label for="typewriter">Typewriter</label>
+          <input id="typewriter" type="checkbox" checked>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main card">
+      <div class="topbar">
+        <div class="title">
+          <div class="h" id="chatTitle">New chat</div>
+          <div class="sub">
+            LM Studio endpoint: http://127.0.0.1:1234/v1/chat/completions • Model: llama-3.2-3b-instruct • Ctrl+K commands
+          </div>
+        </div>
+        <div class="topActions">
+          <button class="btn" onclick="exportChat()">Export</button>
+          <button class="btn warn" onclick="clearCurrent()">Clear</button>
+          <button id="stopBtn" class="btn warn" onclick="stop()">Stop</button>
+          <button class="btn" onclick="scrollBottom()">Bottom</button>
+        </div>
+      </div>
+
+      <div id="chat" class="chat"></div>
+
+      <div class="composer">
+        <div class="composeBox">
+          <textarea id="userInput" placeholder="Message Robin AI... (Enter=send, Shift+Enter=new line)"></textarea>
+          <button id="sendBtn" class="send" onclick="send()">Send</button>
+        </div>
+        <div class="hint">
+          <div>Tip: Ask for steps, paste errors, request code blocks.</div>
+          <div id="charCount">0</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="modal" class="modal" onclick="modalBgClose(event)">
+    <div class="palette" role="dialog" aria-modal="true">
+      <div class="palTop">
+        <input id="palInput" placeholder="Type a command... (Esc to close)" />
+      </div>
+      <div id="palList" class="palList"></div>
+    </div>
+  </div>
+</body>
+</html>
